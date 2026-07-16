@@ -1,5 +1,8 @@
 # SLATE-lite: Tracking Bearing Degradation as a Smooth Parameter Trajectory
 
+
+access at : https://haripriyatelidevara17.github.io/slate-bearing-rul/
+
 A from-scratch, simplified implementation of **SLATE** (Smooth Latent
 Adaptive Trajectory Estimator) applied to bearing run-to-failure vibration
 data, comparing it against standard baselines (per-step retraining, rolling

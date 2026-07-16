@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SLATE-lite — Industrial Bearing Prognostics Dashboard</title>
+    <meta name="description" content="Real-time bearing Remaining Useful Life (RUL) prediction dashboard powered by the SLATE-lite parameter trajectory model.">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-container">
+
+    <!-- ====================================================
+         HEADER
+         ==================================================== -->
+    <header class="main-header">
+        <div class="logo-area">
+            <div class="logo-icon"><i class="fa-solid fa-gear"></i></div>
+            <div class="logo-text">
+                <h1>SLATE-lite</h1>
+                <span>Smooth Latent Adaptive Trajectory Estimation — Bearing Prognostics Engine</span>
+            </div>
+        </div>
+
+        <!-- Global status banner — colour driven by JS -->
+        <div class="tip">
+            <div class="header-status-indicator" id="global-status-banner">
+                <span class="pulse-dot"></span>
+                <span id="global-status-text">SYSTEM ONLINE — NOMINAL OPERATION</span>
+            </div>
+            <span class="tip-icon">?</span>
+            <div class="tip-box tip-below">
+                <strong>System Health Banner</strong>
+                Reflects the overall bearing health state. Turns <em>amber</em> when any sensor threshold is exceeded and <em>red</em> when immediate action is required. Driven in real time by your slider inputs.
+            </div>
+        </div>
+
+        <div class="telemetry-meta">
+            <span class="meta-item"><i class="fa-solid fa-clock"></i> <span id="current-timestamp">--:--:--</span></span>
+            <span class="meta-item"><i class="fa-solid fa-database"></i> Synthetic Domain Mode</span>
+        </div>
+    </header>
+
+    <!-- ====================================================
+         MAIN WORKSPACE
+         ==================================================== -->
+    <main class="dashboard-grid">
+
+        <!-- ------------------------------------------------
+             LEFT PANEL — Operational Inputs
+             ------------------------------------------------ -->
+        <section class="control-panel glass-card">
+
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-sliders"></i> Operational Parameters</h2>
+            </div>
+
+            <!-- Bearing Age -->
+            <div class="control-group">
+                <div class="control-label">
+                    <label for="param-age" class="tip tip-below">
+                        Bearing Age (Run Time)
+                        <span class="tip-icon">?</span>
+                        <div class="tip-box">
+                            <strong>Bearing Age (0–100%)</strong>
+                            Represents how far into the bearing's total service life it has operated. At 0% the bearing is new; at 100% it has reached its wear limit and must be replaced. RUL decreases non-linearly — degradation accelerates sharply after ~70%.
+                        </div>
+                    </label>
+                    <span class="control-value" id="val-age">0 h (0%)</span>
+                </div>
+                <input type="range" id="param-age" min="0" max="100" value="30" class="styled-slider age-slider">
+                <div class="slider-ticks"><span>New</span><span>50%</span><span>Wear Limit</span></div>
+            </div>
+
+            <!-- RPM -->
+            <div class="control-group">
+                <div class="control-label">
+                    <label for="param-rpm" class="tip tip-below">
+                        Rotating Speed (RPM)
+                        <span class="tip-icon">?</span>
+                        <div class="tip-box">
+                            <strong>Shaft Speed</strong>
+                            Higher RPM increases rolling-element contact frequency, generating more vibration energy and heat. Elevated speeds accelerate fatigue crack propagation — especially beyond 2 000 RPM for typical industrial spindle bearings.
+                        </div>
+                    </label>
+                    <span class="control-value" id="val-rpm">1500 RPM</span>
+                </div>
+                <input type="range" id="param-rpm" min="500" max="3000" step="50" value="1500" class="styled-slider">
+                <div class="slider-ticks"><span>500</span><span>1750</span><span>3000</span></div>
+            </div>
+
+            <!-- Load -->
+            <div class="control-group">
+                <div class="control-label">
+                    <label for="param-load" class="tip tip-below">
+                        Applied Load (Radial)
+                        <span class="tip-icon">?</span>
+                        <div class="tip-box">
+                            <strong>Radial Load (kN)</strong>
+                            The perpendicular force pressing the shaft against the bearing race. High loads increase contact stress (Hertzian stress), shortening the fatigue life according to the bearing life equation: L₁₀ ∝ (C/P)³. Values above 18 kN approach the dynamic load rating for most medium-duty bearings.
+                        </div>
+                    </label>
+                    <span class="control-value" id="val-load">12.0 kN</span>
+                </div>
+                <input type="range" id="param-load" min="1" max="25" step="0.5" value="12.0" class="styled-slider">
+                <div class="slider-ticks"><span>1 kN</span><span>13 kN</span><span>25 kN</span></div>
+            </div>
+
+            <!-- ---- Sensor Telemetry divider ---- -->
+            <div class="section-divider"><i class="fa-solid fa-wave-square"></i> Sensor Telemetry</div>
+
+            <!-- Vibration RMS -->
+            <div class="control-group">
+                <div class="control-label">
+                    <label for="param-rms" class="tip tip-below">
+                        Vibration Severity (RMS)
+                        <span class="tip-icon">?</span>
+                        <div class="tip-box">
+                            <strong>Root Mean Square (g)</strong>
+                            The RMS of the acceleration signal captures overall vibration energy. ISO 10816-3 defines the safe limit for rotating machinery at ~2.3 g (Zone A→B boundary). Values above 4.5 g indicate severe imbalance or race defects.
+                        </div>
+                    </label>
+                    <span class="control-value" id="val-rms">0.82 g</span>
+                </div>
+                <input type="range" id="param-rms" min="0.1" max="6.0" step="0.05" value="0.82" class="styled-slider">
+                <div class="slider-ticks"><span>Low</span><span>ISO Limit</span><span>Danger</span></div>
+            </div>
+
+            <!-- Kurtosis -->
+            <div class="control-group">
+                <div class="control-label">
+                    <label for="param-kurtosis" class="tip tip-below">
+                        Acceleration Kurtosis
+                        <span class="tip-icon">?</span>
+                        <div class="tip-box">
+                            <strong>Kurtosis (dimensionless)</strong>
+                            Measures the "peakedness" of the vibration signal. A healthy bearing has kurtosis ≈ 3 (Gaussian). Spalling, pitting, or cracked races produce sharp impulsive transients that push kurtosis above 6. A value above 8 is a strong indicator of localised defect progression.
+                        </div>
+                    </label>
+                    <span class="control-value" id="val-kurtosis">3.00</span>
+                </div>
+                <input type="range" id="param-kurtosis" min="2.0" max="12.0" step="0.1" value="3.0" class="styled-slider">
+                <div class="slider-ticks"><span>Gaussian (3.0)</span><span>Spalling Peak</span></div>
+            </div>
+
+            <!-- Noise toggle -->
+            <div class="sensor-noise-control">
+                <div class="tip tip-below" style="display:flex;align-items:flex-start;gap:0.4rem;">
+                    <label class="checkbox-container">
+                        <input type="checkbox" id="param-noise" checked>
+                        <span class="checkmark"></span>
+                        Inject high-frequency sensor noise
+                    </label>
+                    <span class="tip-icon" style="margin-top:2px;">?</span>
+                    <div class="tip-box">
+                        <strong>Sensor Noise Injection</strong>
+                        Adds realistic Gaussian measurement noise to the simulated sensor stream. When enabled, the chart shows how SLATE-lite's smooth parameter trajectory remains stable, while the Per-Step baseline jumps erratically — the core advantage of the SLATE approach.
+                    </div>
+                </div>
+                <p class="helper-text" style="margin-top:0.35rem;">Demonstrates SLATE's robustness to noisy telemetry vs. baselines.</p>
+            </div>
+        </section>
+
+        <!-- ------------------------------------------------
+             RIGHT COLUMN — Diagnostics
+             ------------------------------------------------ -->
+        <section class="diagnostics-panel">
+
+            <!-- RUL Gauge -->
+            <div class="glass-card rul-card">
+                <div class="rul-header">
+                    <div class="tip">
+                        <h2>Remaining Useful Life</h2>
+                        <span class="tip-icon">?</span>
+                        <div class="tip-box">
+                            <strong>Remaining Useful Life (RUL)</strong>
+                            Estimated operational time before the bearing must be replaced. SLATE-lite computes RUL by projecting the smooth latent parameter trajectory (AΘbₜ) forward in time. The percentage represents fraction of total design life remaining; hours are calculated from your RPM and load settings.
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-hourglass-half" id="rul-icon"></i>
+                </div>
+
+                <div class="rul-display-container">
+                    <div class="gauge-wrapper">
+                        <svg class="progress-ring" width="200" height="200" viewBox="0 0 200 200">
+                            <circle class="progress-ring__circle-bg"
+                                    stroke-width="11" fill="transparent" r="85" cx="100" cy="100"/>
+                            <defs>
+                                <!-- Gradient changes by JS stroke colour; kept neutral -->
+                                <linearGradient id="gauge-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%"   stop-color="#4a7fa5"/>
+                                    <stop offset="100%" stop-color="#3a6580"/>
+                                </linearGradient>
+                            </defs>
+                            <circle class="progress-ring__circle"
+                                    stroke="url(#gauge-grad)"
+                                    stroke-width="11" fill="transparent" r="85" cx="100" cy="100"
+                                    id="rul-gauge-circle"/>
+                        </svg>
+                        <div class="gauge-text-overlay">
+                            <span class="gauge-percentage" id="rul-pct-display">70%</span>
+                            <span class="gauge-subtitle" id="rul-hours-display">700 hours left</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Health Status + Recommendation -->
+            <div class="glass-card status-card">
+
+                <div class="status-box">
+                    <div class="status-box-header">
+                        <div class="tip">
+                            <h3>Health Status</h3>
+                            <span class="tip-icon">?</span>
+                            <div class="tip-box">
+                                <strong>Health Status</strong>
+                                Synthesised verdict derived from all sensor inputs and the RUL estimate.
+                                <br><br>
+                                <strong>SAFE:</strong> All readings within spec. Continue normal operation.<br>
+                                <strong>CAUTION:</strong> One or more thresholds approaching limit. Increase inspection frequency.<br>
+                                <strong>CRITICAL:</strong> Immediate maintenance intervention required to prevent unplanned failure.
+                            </div>
+                        </div>
+                        <span class="badge" id="status-badge">SAFE</span>
+                    </div>
+                    <div class="status-indicator-bar" id="status-color-bar"></div>
+                    <p class="status-summary-text" id="status-desc-text">
+                        Bearing operations are fully within safe parameters. Continuous monitoring is active.
+                    </p>
+                </div>
+
+                <div class="recommendation-box" id="rec-box">
+                    <div class="rec-icon-area">
+                        <i class="fa-solid fa-circle-check" id="rec-icon"></i>
+                    </div>
+                    <div class="rec-text-area">
+                        <h4>
+                            <span class="tip">
+                                Prognostics Recommendation
+                                <span class="tip-icon">?</span>
+                                <div class="tip-box">
+                                    <strong>Actionable Recommendation</strong>
+                                    Generated by the diagnostic logic engine using ISO 10816 vibration thresholds, kurtosis alarm levels, and the SLATE-lite RUL estimate. Provides a concrete maintenance action: from "no action" through "schedule inspection" to "emergency shutdown".
+                                </div>
+                            </span>
+                        </h4>
+                        <p id="rec-text">No immediate action required. Next scheduled maintenance in 250 operational hours.</p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ------------------------------------------------
+             CENTER — Trajectory Chart
+             ------------------------------------------------ -->
+        <section class="charts-panel glass-card">
+            <div class="charts-header">
+                <div class="tip">
+                    <h2><i class="fa-solid fa-chart-line"></i> Prognostic RUL Trajectory</h2>
+                    <span class="tip-icon">?</span>
+                    <div class="tip-box" style="width:260px;">
+                        <strong>RUL Trajectory Prediction</strong>
+                        Shows how each model estimates RUL (y-axis) over time-steps (x-axis).
+                        <br><br>
+                        <strong>SLATE-lite</strong> (steel blue) — smooth trajectory; adapts model weights continuously without catastrophic forgetting.<br>
+                        <strong>Per-Step</strong> (amber) — fully retrained at every step; noisy and unstable.<br>
+                        <strong>Rolling Fine-tune</strong> (green) — fine-tuned on a recent window; less noisy but still drifts. SLATE outperforms both (MSE 0.011 vs 0.028+).
+                    </div>
+                </div>
+                <div class="chart-controls">
+                    <button class="btn btn-active" id="btn-toggle-slate">
+                        <span class="legend-color-box slate-bg"></span>SLATE-lite
+                    </button>
+                    <button class="btn" id="btn-toggle-perstep">
+                        <span class="legend-color-box perstep-bg"></span>Per-Step Retrained
+                    </button>
+                    <button class="btn" id="btn-toggle-rolling">
+                        <span class="legend-color-box rolling-bg"></span>Rolling Fine-tune
+                    </button>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="trajectory-chart"></canvas>
+            </div>
+        </section>
+
+        <!-- ------------------------------------------------
+             CENTER BOTTOM — Latent Weight Space
+             ------------------------------------------------ -->
+        <section class="weight-space-panel glass-card">
+            <div class="panel-header">
+                <div class="tip">
+                    <h2><i class="fa-solid fa-network-wired"></i> Latent Parameter Trajectory</h2>
+                    <span class="tip-icon">?</span>
+                    <div class="tip-box" style="width:270px;">
+                        <strong>Weight Space Drift (AΘbₜ)</strong>
+                        SLATE-lite stores model adaptations as a <em>low-rank trajectory</em> in weight space: Θₜ = Θ₀ + A·bₜ, where A is a fixed shared basis and bₜ is a per-time-step coefficient vector.
+                        <br><br>
+                        This chart projects that 5-D trajectory onto a 2-D plane. A <em>smooth curved path</em> means the model is learning consistently. Erratic scatter indicates the baseline models over-fitting to transient noise.
+                    </div>
+                </div>
+            </div>
+            <div class="weight-projection-area">
+                <canvas id="weight-space-chart"></canvas>
+            </div>
+            <div class="weight-explanation">
+                <p class="helper-text">
+                    <strong>How to read this:</strong>
+                    Each dot is one time-step. SLATE-lite forms a <em>smooth arc</em> (steel blue) because its parameter update is regularised along a shared low-rank basis — preventing abrupt "jumps" that destabilise predictions when sensor noise spikes.
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="app-footer">
+        <span>Powered by SLATE-lite — Smooth Latent Adaptive Trajectory Estimation Engine</span>
+        <span>Benchmark: NASA IMS Bearing Dataset / Synthetic Synthetic-Domain Mode</span>
+    </footer>
+</div>
+
+<!-- App Logic -->
+<script src="app.js"></script>
+</body>
+</html>
